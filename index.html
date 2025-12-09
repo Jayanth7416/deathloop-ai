@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>DeathLoop AI - The Game That Learns How You Fail</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            border: 3px solid #ff0040;
+            box-shadow: 0 0 30px rgba(255, 0, 64, 0.5);
+            image-rendering: pixelated;
+            cursor: crosshair;
+        }
+
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #fff;
+            font-size: 14px;
+            text-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+        }
+
+        #loopCounter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: #ff0040;
+            font-size: 18px;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        #deathMessage {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #ff0040;
+            padding: 30px;
+            text-align: center;
+            color: #fff;
+            display: none;
+            max-width: 400px;
+            z-index: 100;
+        }
+
+        #deathMessage h2 {
+            color: #ff0040;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+
+        #deathMessage .death-cause {
+            color: #ffaa00;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        #deathMessage .ai-taunt {
+            color: #888;
+            font-style: italic;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        #deathMessage button {
+            background: #ff0040;
+            color: #fff;
+            border: none;
+            padding: 10px 30px;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 5px;
+            transition: all 0.2s;
+        }
+
+        #deathMessage button:hover {
+            background: #ff3366;
+            transform: scale(1.05);
+        }
+
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            z-index: 200;
+        }
+
+        #startScreen h1 {
+            font-size: 48px;
+            color: #ff0040;
+            text-shadow: 0 0 20px rgba(255, 0, 64, 0.8);
+            margin-bottom: 10px;
+        }
+
+        #startScreen .tagline {
+            color: #888;
+            font-size: 18px;
+            margin-bottom: 40px;
+        }
+
+        #startScreen .instructions {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        #startScreen button {
+            background: #ff0040;
+            color: #fff;
+            border: none;
+            padding: 15px 50px;
+            font-family: 'Courier New', monospace;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        #startScreen button:hover {
+            background: #ff3366;
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 0, 64, 0.5);
+        }
+
+        #aiWarning {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ff0040;
+            font-size: 12px;
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+        }
+
+        .health-bar {
+            width: 150px;
+            height: 15px;
+            background: #333;
+            border: 2px solid #fff;
+            margin-top: 5px;
+        }
+
+        .health-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff0040, #ff4060);
+            transition: width 0.3s;
+        }
+
+        #minimap {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            border: 2px solid #ff0040;
+            opacity: 0.8;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            color: #444;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <canvas id="minimap" width="100" height="100"></canvas>
+
+        <div id="ui">
+            <div>LOOP: <span id="loopNum">1</span></div>
+            <div>FLOOR: <span id="floorNum">1</span></div>
+            <div class="health-bar">
+                <div class="health-bar-fill" id="healthBar"></div>
+            </div>
+            <div style="margin-top: 5px;">KILLS: <span id="killCount">0</span></div>
+        </div>
+
+        <div id="loopCounter">
+            DEATHS: <span id="deathCount">0</span>
+        </div>
+
+        <div id="aiWarning"></div>
+
+        <div id="controls">
+            WASD/Arrows: Move | Space: Dash | Click: Attack
+        </div>
+
+        <div id="deathMessage">
+            <h2>YOU DIED</h2>
+            <div class="death-cause" id="deathCause">Killed by a Slime</div>
+            <div class="ai-taunt" id="aiTaunt">The AI is learning...</div>
+            <button onclick="game.restart()">LOOP AGAIN</button>
+            <button onclick="game.shareDealth()">SHARE DEATH</button>
+        </div>
+
+        <div id="startScreen">
+            <h1>DEATHLOOP AI</h1>
+            <div class="tagline">The game that learns how you fail</div>
+            <div class="instructions">
+                Every death teaches the AI.<br>
+                Every loop gets harder.<br>
+                How many times will you die?
+            </div>
+            <button onclick="game.start()">ENTER THE LOOP</button>
+        </div>
+    </div>
+
+    <script>
+// ============================================
+// DEATHLOOP AI - Complete Game Engine
+// ============================================
+
+const CONFIG = {
+    CANVAS_WIDTH: 800,
+    CANVAS_HEIGHT: 600,
+    TILE_SIZE: 32,
+    PLAYER_SPEED: 2.2,      // Slower, more deliberate movement
+    DASH_SPEED: 8,          // Slower dash
+    DASH_DURATION: 10,      // Slightly longer dash
+    DASH_COOLDOWN: 90,      // Longer cooldown
+    ATTACK_RANGE: 50,
+    ATTACK_COOLDOWN: 25,    // Slightly slower attacks
+    ENEMY_SPAWN_RATE: 0.02,
+    MAX_ENEMIES: 12         // Fewer enemies for less chaos
+};
+
+// ============================================
+// DEATH TRACKER - The "AI" Brain
+// ============================================
+class DeathTracker {
+    constructor() {
+        this.deaths = [];
+        this.patterns = {
+            rushesEnemies: 0,
+            avoidsEnemies: 0,
+            usesCorners: 0,
+            staysCenter: 0,
+            dashesOften: 0,
+            dashesRarely: 0,
+            killedByType: {},
+            deathLocations: [],
+            avgSurvivalTime: 0,
+            totalDeaths: 0
+        };
+        this.adaptations = [];
+        this.load();
+    }
+
+    save() {
+        localStorage.setItem('deathloop_patterns', JSON.stringify(this.patterns));
+        localStorage.setItem('deathloop_deaths', JSON.stringify(this.deaths.slice(-50)));
+    }
+
+    load() {
+        const patterns = localStorage.getItem('deathloop_patterns');
+        const deaths = localStorage.getItem('deathloop_deaths');
+        if (patterns) this.patterns = JSON.parse(patterns);
+        if (deaths) this.deaths = JSON.parse(deaths);
+    }
+
+    recordDeath(data) {
+        this.deaths.push({
+            ...data,
+            timestamp: Date.now()
+        });
+
+        this.patterns.totalDeaths++;
+
+        // Track what killed them
+        if (data.killedBy) {
+            this.patterns.killedByType[data.killedBy] =
+                (this.patterns.killedByType[data.killedBy] || 0) + 1;
+        }
+
+        // Track death location
+        this.patterns.deathLocations.push({x: data.x, y: data.y});
+
+        // Track survival time
+        const totalTime = this.deaths.reduce((sum, d) => sum + (d.survivalTime || 0), 0);
+        this.patterns.avgSurvivalTime = totalTime / this.deaths.length;
+
+        // Analyze playstyle
+        if (data.enemiesKilled > data.survivalTime / 1000) {
+            this.patterns.rushesEnemies++;
+        } else {
+            this.patterns.avoidsEnemies++;
+        }
+
+        if (data.dashCount > data.survivalTime / 2000) {
+            this.patterns.dashesOften++;
+        } else {
+            this.patterns.dashesRarely++;
+        }
+
+        this.save();
+        return this.generateTaunt(data);
+    }
+
+    generateTaunt(deathData) {
+        const taunts = {
+            first: [
+                "First death logged. I'm just getting started.",
+                "Interesting... I've noted your weakness.",
+                "The loop begins. Let's see how long you last."
+            ],
+            rusher: [
+                "You rush in without thinking. I'll remember that.",
+                "Aggressive, but sloppy. More enemies incoming.",
+                "You like to fight? Let's see how you handle MORE."
+            ],
+            avoider: [
+                "Running won't save you forever.",
+                "I see you prefer to hide. Let me flush you out.",
+                "Cowardice noted. Nowhere is safe now."
+            ],
+            dasher: [
+                "You rely on dashing. What if it... failed?",
+                "Dash, dash, dash. So predictable.",
+                "Your mobility won't save you from what's coming."
+            ],
+            repeatedDeath: [
+                `Killed by ${deathData.killedBy} again? Pathetic.`,
+                `That's death #${this.patterns.killedByType[deathData.killedBy]} to ${deathData.killedBy}s.`,
+                "Same mistake. I expected more from you."
+            ],
+            generic: [
+                "Each death makes me stronger.",
+                "I'm learning your patterns.",
+                "The loop tightens.",
+                "You cannot escape what I'm becoming.",
+                "Your failures feed my evolution."
+            ]
+        };
+
+        let pool = taunts.generic;
+
+        if (this.patterns.totalDeaths === 1) {
+            pool = taunts.first;
+        } else if (this.patterns.rushesEnemies > this.patterns.avoidsEnemies * 2) {
+            pool = taunts.rusher;
+        } else if (this.patterns.avoidsEnemies > this.patterns.rushesEnemies * 2) {
+            pool = taunts.avoider;
+        } else if (this.patterns.dashesOften > this.patterns.dashesRarely * 2) {
+            pool = taunts.dasher;
+        } else if (this.patterns.killedByType[deathData.killedBy] > 2) {
+            pool = taunts.repeatedDeath;
+        }
+
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    getAdaptations() {
+        const adaptations = [];
+
+        // Spawn more of what kills them
+        const deadliest = Object.entries(this.patterns.killedByType)
+            .sort((a, b) => b[1] - a[1])[0];
+        if (deadliest && deadliest[1] > 2) {
+            adaptations.push({
+                type: 'spawnMore',
+                enemy: deadliest[0],
+                intensity: Math.min(deadliest[1] * 0.1, 0.5)
+            });
+        }
+
+        // If they rush, add more ranged enemies
+        if (this.patterns.rushesEnemies > this.patterns.avoidsEnemies) {
+            adaptations.push({
+                type: 'addRanged',
+                intensity: this.patterns.rushesEnemies * 0.05
+            });
+        }
+
+        // If they avoid, add faster enemies
+        if (this.patterns.avoidsEnemies > this.patterns.rushesEnemies) {
+            adaptations.push({
+                type: 'speedBoost',
+                intensity: this.patterns.avoidsEnemies * 0.02
+            });
+        }
+
+        // If they dash often, add enemies that punish dashing
+        if (this.patterns.dashesOften > 5) {
+            adaptations.push({
+                type: 'antiDash',
+                intensity: this.patterns.dashesOften * 0.03
+            });
+        }
+
+        // Spawn enemies near death locations
+        if (this.patterns.deathLocations.length > 3) {
+            adaptations.push({
+                type: 'deathZones',
+                locations: this.patterns.deathLocations.slice(-5)
+            });
+        }
+
+        return adaptations;
+    }
+}
+
+// ============================================
+// DUNGEON GENERATOR
+// ============================================
+class DungeonGenerator {
+    constructor(width, height) {
+        this.width = width;
+        this.height = height;
+        this.tiles = [];
+    }
+
+    generate(floor, adaptations = []) {
+        // Initialize with walls
+        this.tiles = [];
+        for (let y = 0; y < this.height; y++) {
+            this.tiles[y] = [];
+            for (let x = 0; x < this.width; x++) {
+                this.tiles[y][x] = 1; // Wall
+            }
+        }
+
+        // Generate rooms
+        const rooms = this.generateRooms(5 + floor, adaptations);
+
+        // Connect rooms with corridors
+        this.connectRooms(rooms);
+
+        // Add some randomness based on adaptations
+        this.applyAdaptations(adaptations);
+
+        return {
+            tiles: this.tiles,
+            rooms: rooms,
+            spawn: this.findSpawnPoint(rooms),
+            exit: this.findExitPoint(rooms)
+        };
+    }
+
+    generateRooms(count, adaptations) {
+        const rooms = [];
+        const maxAttempts = 100;
+
+        for (let i = 0; i < count && rooms.length < count; i++) {
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                const width = 4 + Math.floor(Math.random() * 6);
+                const height = 4 + Math.floor(Math.random() * 6);
+                const x = 1 + Math.floor(Math.random() * (this.width - width - 2));
+                const y = 1 + Math.floor(Math.random() * (this.height - height - 2));
+
+                if (this.canPlaceRoom(x, y, width, height, rooms)) {
+                    const room = {x, y, width, height,
+                        centerX: Math.floor(x + width/2),
+                        centerY: Math.floor(y + height/2)
+                    };
+                    rooms.push(room);
+                    this.carveRoom(room);
+                    break;
+                }
+            }
+        }
+
+        return rooms;
+    }
+
+    canPlaceRoom(x, y, width, height, existingRooms) {
+        // Check bounds
+        if (x < 1 || y < 1 || x + width >= this.width - 1 || y + height >= this.height - 1) {
+            return false;
+        }
+
+        // Check overlap with existing rooms (with padding)
+        for (const room of existingRooms) {
+            if (x < room.x + room.width + 2 && x + width + 2 > room.x &&
+                y < room.y + room.height + 2 && y + height + 2 > room.y) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    carveRoom(room) {
+        for (let y = room.y; y < room.y + room.height; y++) {
+            for (let x = room.x; x < room.x + room.width; x++) {
+                this.tiles[y][x] = 0; // Floor
+            }
+        }
+    }
+
+    connectRooms(rooms) {
+        for (let i = 1; i < rooms.length; i++) {
+            const roomA = rooms[i - 1];
+            const roomB = rooms[i];
+
+            // Random corridor style
+            if (Math.random() > 0.5) {
+                this.carveHorizontalCorridor(roomA.centerX, roomB.centerX, roomA.centerY);
+                this.carveVerticalCorridor(roomA.centerY, roomB.centerY, roomB.centerX);
+            } else {
+                this.carveVerticalCorridor(roomA.centerY, roomB.centerY, roomA.centerX);
+                this.carveHorizontalCorridor(roomA.centerX, roomB.centerX, roomB.centerY);
+            }
+        }
+    }
+
+    carveHorizontalCorridor(x1, x2, y) {
+        const start = Math.min(x1, x2);
+        const end = Math.max(x1, x2);
+        for (let x = start; x <= end; x++) {
+            if (y > 0 && y < this.height - 1) {
+                this.tiles[y][x] = 0;
+            }
+        }
+    }
+
+    carveVerticalCorridor(y1, y2, x) {
+        const start = Math.min(y1, y2);
+        const end = Math.max(y1, y2);
+        for (let y = start; y <= end; y++) {
+            if (x > 0 && x < this.width - 1) {
+                this.tiles[y][x] = 0;
+            }
+        }
+    }
+
+    applyAdaptations(adaptations) {
+        for (const adapt of adaptations) {
+            if (adapt.type === 'deathZones') {
+                // Add extra corridors/traps near death locations
+                // (In future: add spike tiles or enemy spawners)
+            }
+        }
+    }
+
+    findSpawnPoint(rooms) {
+        const room = rooms[0];
+        return {
+            x: room.centerX * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE / 2,
+            y: room.centerY * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE / 2
+        };
+    }
+
+    findExitPoint(rooms) {
+        const room = rooms[rooms.length - 1];
+        return {
+            x: room.centerX,
+            y: room.centerY
+        };
+    }
+}
+
+// ============================================
+// ENTITY CLASSES
+// ============================================
+class Entity {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.width = 24;
+        this.height = 24;
+        this.color = '#fff';
+        this.health = 100;
+        this.maxHealth = 100;
+        this.dead = false;
+    }
+
+    update(dungeon) {
+        // Apply velocity with collision
+        const newX = this.x + this.vx;
+        const newY = this.y + this.vy;
+
+        if (!this.checkCollision(newX, this.y, dungeon)) {
+            this.x = newX;
+        }
+        if (!this.checkCollision(this.x, newY, dungeon)) {
+            this.y = newY;
+        }
+
+        // Friction
+        this.vx *= 0.8;
+        this.vy *= 0.8;
+    }
+
+    checkCollision(x, y, dungeon) {
+        const tileX = Math.floor(x / CONFIG.TILE_SIZE);
+        const tileY = Math.floor(y / CONFIG.TILE_SIZE);
+
+        // Check corners
+        const corners = [
+            [x - this.width/3, y - this.height/3],
+            [x + this.width/3, y - this.height/3],
+            [x - this.width/3, y + this.height/3],
+            [x + this.width/3, y + this.height/3]
+        ];
+
+        for (const [cx, cy] of corners) {
+            const tx = Math.floor(cx / CONFIG.TILE_SIZE);
+            const ty = Math.floor(cy / CONFIG.TILE_SIZE);
+            if (ty < 0 || ty >= dungeon.tiles.length ||
+                tx < 0 || tx >= dungeon.tiles[0].length ||
+                dungeon.tiles[ty][tx] === 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    takeDamage(amount, source) {
+        this.health -= amount;
+        if (this.health <= 0) {
+            this.dead = true;
+            this.health = 0;
+        }
+    }
+
+    draw(ctx, camera) {
+        ctx.fillStyle = this.color;
+        ctx.fillRect(
+            this.x - this.width/2 - camera.x,
+            this.y - this.height/2 - camera.y,
+            this.width,
+            this.height
+        );
+    }
+}
+
+class Player extends Entity {
+    constructor(x, y) {
+        super(x, y);
+        this.color = '#00ffaa';
+        this.dashCooldown = 0;
+        this.dashTimer = 0;
+        this.attacking = false;
+        this.attackCooldown = 0;
+        this.attackAngle = 0;
+        this.invulnerable = 0;
+        this.dashCount = 0;
+        this.facing = 0;
+    }
+
+    update(dungeon, keys, mouse) {
+        // Handle dashing
+        if (this.dashTimer > 0) {
+            this.dashTimer--;
+        } else {
+            // Normal movement
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys['w'] || keys['arrowup']) moveY = -1;
+            if (keys['s'] || keys['arrowdown']) moveY = 1;
+            if (keys['a'] || keys['arrowleft']) moveX = -1;
+            if (keys['d'] || keys['arrowright']) moveX = 1;
+
+            if (moveX !== 0 || moveY !== 0) {
+                const length = Math.sqrt(moveX * moveX + moveY * moveY);
+                this.vx += (moveX / length) * CONFIG.PLAYER_SPEED;
+                this.vy += (moveY / length) * CONFIG.PLAYER_SPEED;
+                this.facing = Math.atan2(moveY, moveX);
+            }
+        }
+
+        // Dash
+        if (keys[' '] && this.dashCooldown <= 0 && this.dashTimer <= 0) {
+            this.dashTimer = CONFIG.DASH_DURATION;
+            this.dashCooldown = CONFIG.DASH_COOLDOWN;
+            this.dashCount++;
+
+            // Dash in movement direction or facing direction
+            const angle = this.facing;
+            this.vx = Math.cos(angle) * CONFIG.DASH_SPEED;
+            this.vy = Math.sin(angle) * CONFIG.DASH_SPEED;
+        }
+
+        if (this.dashCooldown > 0) this.dashCooldown--;
+        if (this.attackCooldown > 0) this.attackCooldown--;
+        if (this.invulnerable > 0) this.invulnerable--;
+
+        super.update(dungeon);
+    }
+
+    attack(mouseX, mouseY, camera) {
+        if (this.attackCooldown > 0) return null;
+
+        this.attacking = true;
+        this.attackCooldown = CONFIG.ATTACK_COOLDOWN;
+        this.attackAngle = Math.atan2(
+            mouseY + camera.y - this.y,
+            mouseX + camera.x - this.x
+        );
+
+        setTimeout(() => this.attacking = false, 150);
+
+        return {
+            x: this.x + Math.cos(this.attackAngle) * 30,
+            y: this.y + Math.sin(this.attackAngle) * 30,
+            angle: this.attackAngle,
+            range: CONFIG.ATTACK_RANGE
+        };
+    }
+
+    takeDamage(amount, source) {
+        if (this.invulnerable > 0 || this.dashTimer > 0) return;
+        super.takeDamage(amount, source);
+        this.invulnerable = 30;
+    }
+
+    draw(ctx, camera) {
+        const screenX = this.x - camera.x;
+        const screenY = this.y - camera.y;
+
+        // Flash when invulnerable
+        if (this.invulnerable > 0 && Math.floor(this.invulnerable / 4) % 2) {
+            return;
+        }
+
+        // Body
+        ctx.fillStyle = this.dashTimer > 0 ? '#00ffff' : this.color;
+        ctx.fillRect(screenX - 12, screenY - 12, 24, 24);
+
+        // Eyes
+        ctx.fillStyle = '#000';
+        ctx.fillRect(screenX - 6, screenY - 4, 4, 4);
+        ctx.fillRect(screenX + 2, screenY - 4, 4, 4);
+
+        // Attack visualization
+        if (this.attacking) {
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, CONFIG.ATTACK_RANGE,
+                this.attackAngle - 0.5, this.attackAngle + 0.5);
+            ctx.stroke();
+        }
+
+        // Dash cooldown indicator
+        if (this.dashCooldown > 0) {
+            ctx.fillStyle = 'rgba(0, 255, 170, 0.3)';
+            ctx.fillRect(screenX - 12, screenY + 16,
+                24 * (1 - this.dashCooldown / CONFIG.DASH_COOLDOWN), 3);
+        }
+    }
+}
+
+// ============================================
+// ENEMY TYPES
+// ============================================
+class Enemy extends Entity {
+    constructor(x, y, type = 'slime') {
+        super(x, y);
+        this.type = type;
+        this.target = null;
+        this.attackCooldown = 0;
+        this.stateTimer = 0;
+        this.state = 'idle';
+
+        this.applyType(type);
+    }
+
+    applyType(type) {
+        const types = {
+            slime: {
+                color: '#44ff44',
+                health: 30,
+                speed: 0.8,         // Much slower
+                damage: 10,
+                size: 20,
+                score: 10
+            },
+            ghost: {
+                color: '#aaaaff',
+                health: 20,
+                speed: 1.2,         // Slower
+                damage: 15,
+                size: 18,
+                score: 15
+            },
+            brute: {
+                color: '#ff4444',
+                health: 80,
+                speed: 0.5,         // Very slow tank
+                damage: 25,
+                size: 30,
+                score: 25
+            },
+            spitter: {
+                color: '#ffaa00',
+                health: 25,
+                speed: 0.7,         // Slower
+                damage: 8,
+                size: 16,
+                score: 20,
+                ranged: true
+            },
+            dasher: {
+                color: '#ff00ff',
+                health: 35,
+                speed: 1.5,         // Still fast, but not crazy
+                damage: 20,
+                size: 22,
+                score: 30
+            }
+        };
+
+        const stats = types[type] || types.slime;
+        Object.assign(this, stats);
+        this.maxHealth = this.health;
+        this.width = this.size;
+        this.height = this.size;
+    }
+
+    update(dungeon, player, adaptations = []) {
+        if (!player || player.dead) {
+            super.update(dungeon);
+            return;
+        }
+
+        const dx = player.x - this.x;
+        const dy = player.y - this.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        // Apply adaptation speed boost
+        let speedMod = 1;
+        for (const adapt of adaptations) {
+            if (adapt.type === 'speedBoost') {
+                speedMod += adapt.intensity;
+            }
+        }
+
+        // AI behavior based on type
+        if (this.type === 'spitter' && dist < 200 && dist > 100) {
+            // Ranged enemy keeps distance
+            if (dist < 150) {
+                this.vx -= (dx / dist) * this.speed * 0.5;
+                this.vy -= (dy / dist) * this.speed * 0.5;
+            }
+        } else if (this.type === 'dasher') {
+            // Dasher charges periodically
+            this.stateTimer++;
+            if (this.stateTimer > 60 && dist < 200) {
+                this.vx = (dx / dist) * this.speed * 4;
+                this.vy = (dy / dist) * this.speed * 4;
+                this.stateTimer = -30;
+            }
+        } else {
+            // Standard chase
+            if (dist > 30) {
+                this.vx += (dx / dist) * this.speed * speedMod * 0.3;
+                this.vy += (dy / dist) * this.speed * speedMod * 0.3;
+            }
+        }
+
+        // Attack if close
+        if (dist < 30 && this.attackCooldown <= 0) {
+            player.takeDamage(this.damage, this.type);
+            this.attackCooldown = 60;
+        }
+
+        if (this.attackCooldown > 0) this.attackCooldown--;
+
+        super.update(dungeon);
+    }
+
+    draw(ctx, camera) {
+        const screenX = this.x - camera.x;
+        const screenY = this.y - camera.y;
+
+        // Body
+        ctx.fillStyle = this.color;
+
+        if (this.type === 'slime') {
+            // Bouncy slime shape
+            const squish = 1 + Math.sin(Date.now() / 100) * 0.1;
+            ctx.beginPath();
+            ctx.ellipse(screenX, screenY, this.width/2 * squish, this.height/2 / squish, 0, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (this.type === 'ghost') {
+            // Wavy ghost
+            ctx.globalAlpha = 0.7;
+            ctx.beginPath();
+            ctx.arc(screenX, screenY - 5, this.width/2, Math.PI, 0);
+            ctx.lineTo(screenX + this.width/2, screenY + 5);
+            for (let i = 0; i < 4; i++) {
+                const wx = screenX + this.width/2 - (i + 1) * (this.width / 4);
+                const wy = screenY + 5 + Math.sin(Date.now() / 100 + i) * 3;
+                ctx.lineTo(wx, wy);
+            }
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        } else {
+            // Default square
+            ctx.fillRect(screenX - this.width/2, screenY - this.height/2, this.width, this.height);
+        }
+
+        // Eyes
+        ctx.fillStyle = this.type === 'ghost' ? '#000' : '#fff';
+        const eyeSize = this.size / 6;
+        ctx.fillRect(screenX - eyeSize * 2, screenY - eyeSize, eyeSize, eyeSize);
+        ctx.fillRect(screenX + eyeSize, screenY - eyeSize, eyeSize, eyeSize);
+
+        // Health bar for damaged enemies
+        if (this.health < this.maxHealth) {
+            ctx.fillStyle = '#333';
+            ctx.fillRect(screenX - 15, screenY - this.height/2 - 8, 30, 4);
+            ctx.fillStyle = '#ff0040';
+            ctx.fillRect(screenX - 15, screenY - this.height/2 - 8, 30 * (this.health / this.maxHealth), 4);
+        }
+    }
+}
+
+// ============================================
+// PARTICLE SYSTEM
+// ============================================
+class ParticleSystem {
+    constructor() {
+        this.particles = [];
+    }
+
+    emit(x, y, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+            this.particles.push({
+                x, y,
+                vx: (Math.random() - 0.5) * 8,
+                vy: (Math.random() - 0.5) * 8,
+                life: 30 + Math.random() * 20,
+                maxLife: 50,
+                color,
+                size: 2 + Math.random() * 4
+            });
+        }
+    }
+
+    update() {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.95;
+            p.vy *= 0.95;
+            p.life--;
+
+            if (p.life <= 0) {
+                this.particles.splice(i, 1);
+            }
+        }
+    }
+
+    draw(ctx, camera) {
+        for (const p of this.particles) {
+            ctx.globalAlpha = p.life / p.maxLife;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - camera.x - p.size/2, p.y - camera.y - p.size/2, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+    }
+}
+
+// ============================================
+// MAIN GAME CLASS
+// ============================================
+class Game {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.minimapCanvas = document.getElementById('minimap');
+        this.minimapCtx = this.minimapCanvas.getContext('2d');
+
+        this.canvas.width = CONFIG.CANVAS_WIDTH;
+        this.canvas.height = CONFIG.CANVAS_HEIGHT;
+
+        this.deathTracker = new DeathTracker();
+        this.dungeonGenerator = new DungeonGenerator(30, 25);
+        this.particles = new ParticleSystem();
+
+        this.keys = {};
+        this.mouse = {x: 0, y: 0, down: false};
+        this.camera = {x: 0, y: 0};
+
+        this.running = false;
+        this.gameStarted = false;
+        this.startTime = 0;
+        this.floor = 1;
+        this.kills = 0;
+
+        this.setupInput();
+        this.loop();
+    }
+
+    setupInput() {
+        window.addEventListener('keydown', (e) => {
+            this.keys[e.key.toLowerCase()] = true;
+            if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            this.keys[e.key.toLowerCase()] = false;
+        });
+
+        this.canvas.addEventListener('mousemove', (e) => {
+            const rect = this.canvas.getBoundingClientRect();
+            this.mouse.x = e.clientX - rect.left;
+            this.mouse.y = e.clientY - rect.top;
+        });
+
+        this.canvas.addEventListener('mousedown', (e) => {
+            this.mouse.down = true;
+            if (this.running && this.player) {
+                const attack = this.player.attack(this.mouse.x, this.mouse.y, this.camera);
+                if (attack) {
+                    this.processAttack(attack);
+                }
+            }
+        });
+
+        this.canvas.addEventListener('mouseup', () => {
+            this.mouse.down = false;
+        });
+
+        // Touch support for mobile
+        this.canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = this.canvas.getBoundingClientRect();
+            this.mouse.x = touch.clientX - rect.left;
+            this.mouse.y = touch.clientY - rect.top;
+            this.mouse.down = true;
+
+            if (this.running && this.player) {
+                const attack = this.player.attack(this.mouse.x, this.mouse.y, this.camera);
+                if (attack) this.processAttack(attack);
+            }
+        });
+
+        this.canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = this.canvas.getBoundingClientRect();
+            this.mouse.x = touch.clientX - rect.left;
+            this.mouse.y = touch.clientY - rect.top;
+        });
+
+        this.canvas.addEventListener('touchend', () => {
+            this.mouse.down = false;
+        });
+    }
+
+    start() {
+        document.getElementById('startScreen').style.display = 'none';
+        this.gameStarted = true;
+        this.initLevel();
+    }
+
+    initLevel() {
+        // Get AI adaptations
+        const adaptations = this.deathTracker.getAdaptations();
+
+        // Generate dungeon
+        this.dungeon = this.dungeonGenerator.generate(this.floor, adaptations);
+
+        // Create player at spawn
+        this.player = new Player(this.dungeon.spawn.x, this.dungeon.spawn.y);
+
+        // Spawn enemies
+        this.enemies = [];
+        this.spawnEnemies(adaptations);
+
+        // Reset state
+        this.running = true;
+        this.startTime = Date.now();
+        this.kills = 0;
+
+        // Show AI warning occasionally
+        if (this.deathTracker.patterns.totalDeaths > 0 && Math.random() > 0.5) {
+            this.showAIWarning();
+        }
+
+        this.updateUI();
+        this.drawMinimap();
+    }
+
+    spawnEnemies(adaptations) {
+        const rooms = this.dungeon.rooms;
+        const enemyTypes = ['slime', 'slime', 'ghost', 'brute', 'spitter', 'dasher'];
+
+        // Modify spawn rates based on adaptations
+        let typeWeights = {slime: 3, ghost: 2, brute: 1, spitter: 1, dasher: 1};
+
+        for (const adapt of adaptations) {
+            if (adapt.type === 'spawnMore' && adapt.enemy) {
+                typeWeights[adapt.enemy] = (typeWeights[adapt.enemy] || 1) + 3;
+            }
+            if (adapt.type === 'addRanged') {
+                typeWeights.spitter += 2;
+            }
+            if (adapt.type === 'antiDash') {
+                typeWeights.dasher += 2;
+            }
+        }
+
+        // Spawn enemies in rooms (except spawn room)
+        for (let i = 1; i < rooms.length; i++) {
+            const room = rooms[i];
+            const enemyCount = 2 + Math.floor(Math.random() * 3) + Math.floor(this.floor / 2);
+
+            for (let j = 0; j < enemyCount && this.enemies.length < CONFIG.MAX_ENEMIES; j++) {
+                const x = (room.x + 1 + Math.random() * (room.width - 2)) * CONFIG.TILE_SIZE;
+                const y = (room.y + 1 + Math.random() * (room.height - 2)) * CONFIG.TILE_SIZE;
+
+                // Weighted random enemy type
+                const type = this.weightedRandom(typeWeights);
+                this.enemies.push(new Enemy(x, y, type));
+            }
+        }
+
+        // Spawn near death zones if adaptation active
+        for (const adapt of adaptations) {
+            if (adapt.type === 'deathZones') {
+                for (const loc of adapt.locations) {
+                    if (Math.random() > 0.5 && this.enemies.length < CONFIG.MAX_ENEMIES) {
+                        this.enemies.push(new Enemy(
+                            loc.x + (Math.random() - 0.5) * 100,
+                            loc.y + (Math.random() - 0.5) * 100,
+                            'ghost'
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    weightedRandom(weights) {
+        const entries = Object.entries(weights);
+        const total = entries.reduce((sum, [_, w]) => sum + w, 0);
+        let random = Math.random() * total;
+
+        for (const [type, weight] of entries) {
+            random -= weight;
+            if (random <= 0) return type;
+        }
+        return entries[0][0];
+    }
+
+    processAttack(attack) {
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+            const enemy = this.enemies[i];
+            const dx = enemy.x - this.player.x;
+            const dy = enemy.y - this.player.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < attack.range) {
+                const angleToEnemy = Math.atan2(dy, dx);
+                const angleDiff = Math.abs(angleToEnemy - attack.angle);
+
+                if (angleDiff < 0.6 || angleDiff > Math.PI * 2 - 0.6) {
+                    enemy.takeDamage(25);
+                    this.particles.emit(enemy.x, enemy.y, enemy.color, 8);
+
+                    // Knockback
+                    enemy.vx += Math.cos(attack.angle) * 5;
+                    enemy.vy += Math.sin(attack.angle) * 5;
+
+                    if (enemy.dead) {
+                        this.kills++;
+                        this.particles.emit(enemy.x, enemy.y, enemy.color, 20);
+                        this.enemies.splice(i, 1);
+                    }
+                }
+            }
+        }
+    }
+
+    showAIWarning() {
+        const warnings = [
+            "I remember how you died last time...",
+            "I've adapted. Have you?",
+            "Your patterns are predictable.",
+            "This floor was designed for you.",
+            "I know your weaknesses now."
+        ];
+
+        const warning = document.getElementById('aiWarning');
+        warning.textContent = warnings[Math.floor(Math.random() * warnings.length)];
+        warning.style.opacity = 1;
+
+        setTimeout(() => {
+            warning.style.opacity = 0;
+        }, 3000);
+    }
+
+    die() {
+        this.running = false;
+
+        const deathData = {
+            x: this.player.x,
+            y: this.player.y,
+            killedBy: this.lastDamageSource || 'unknown',
+            floor: this.floor,
+            survivalTime: Date.now() - this.startTime,
+            enemiesKilled: this.kills,
+            dashCount: this.player.dashCount
+        };
+
+        const taunt = this.deathTracker.recordDeath(deathData);
+
+        document.getElementById('deathCause').textContent =
+            `Killed by a ${deathData.killedBy} on Floor ${this.floor}`;
+        document.getElementById('aiTaunt').textContent = taunt;
+        document.getElementById('deathMessage').style.display = 'block';
+        document.getElementById('deathCount').textContent =
+            this.deathTracker.patterns.totalDeaths;
+    }
+
+    restart() {
+        document.getElementById('deathMessage').style.display = 'none';
+        this.floor = 1;
+        this.initLevel();
+    }
+
+    nextFloor() {
+        this.floor++;
+        document.getElementById('floorNum').textContent = this.floor;
+        this.initLevel();
+    }
+
+    shareDealth() {
+        const lastDeath = this.deathTracker.deaths[this.deathTracker.deaths.length - 1];
+        const text = `I died ${this.deathTracker.patterns.totalDeaths} times in DeathLoop AI! ` +
+            `Just got killed by a ${lastDeath?.killedBy || 'something'} on floor ${lastDeath?.floor || 1}. ` +
+            `Can you survive longer? #DeathLoopAI`;
+
+        if (navigator.share) {
+            navigator.share({
+                title: 'DeathLoop AI - My Death',
+                text: text,
+                url: window.location.href
+            });
+        } else {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Death copied to clipboard! Share your shame!');
+            });
+        }
+    }
+
+    update() {
+        if (!this.running || !this.player) return;
+
+        // Update player
+        this.player.update(this.dungeon, this.keys, this.mouse);
+
+        // Track last damage source
+        const oldHealth = this.player.health;
+
+        // Update enemies
+        const adaptations = this.deathTracker.getAdaptations();
+        for (const enemy of this.enemies) {
+            enemy.update(this.dungeon, this.player, adaptations);
+        }
+
+        // Check if player took damage
+        if (this.player.health < oldHealth) {
+            for (const enemy of this.enemies) {
+                const dx = enemy.x - this.player.x;
+                const dy = enemy.y - this.player.y;
+                if (Math.sqrt(dx*dx + dy*dy) < 50) {
+                    this.lastDamageSource = enemy.type;
+                    break;
+                }
+            }
+        }
+
+        // Update particles
+        this.particles.update();
+
+        // Update camera
+        this.camera.x = this.player.x - CONFIG.CANVAS_WIDTH / 2;
+        this.camera.y = this.player.y - CONFIG.CANVAS_HEIGHT / 2;
+
+        // Check death
+        if (this.player.dead) {
+            this.die();
+        }
+
+        // Check exit
+        const exitX = this.dungeon.exit.x * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE / 2;
+        const exitY = this.dungeon.exit.y * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE / 2;
+        const distToExit = Math.sqrt(
+            Math.pow(this.player.x - exitX, 2) +
+            Math.pow(this.player.y - exitY, 2)
+        );
+        if (distToExit < 30 && this.enemies.length === 0) {
+            this.nextFloor();
+        }
+
+        this.updateUI();
+    }
+
+    updateUI() {
+        document.getElementById('loopNum').textContent =
+            this.deathTracker.patterns.totalDeaths + 1;
+        document.getElementById('floorNum').textContent = this.floor;
+        document.getElementById('healthBar').style.width =
+            (this.player ? this.player.health : 100) + '%';
+        document.getElementById('killCount').textContent = this.kills;
+    }
+
+    draw() {
+        // Clear
+        this.ctx.fillStyle = '#0a0a0f';
+        this.ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+
+        if (!this.gameStarted) return;
+
+        // Draw dungeon
+        this.drawDungeon();
+
+        // Draw exit
+        if (this.dungeon) {
+            const exitX = this.dungeon.exit.x * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE / 2 - this.camera.x;
+            const exitY = this.dungeon.exit.y * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE / 2 - this.camera.y;
+
+            // Pulse effect
+            const pulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
+            this.ctx.fillStyle = this.enemies.length === 0 ?
+                `rgba(0, 255, 100, ${pulse})` :
+                `rgba(100, 100, 100, 0.3)`;
+            this.ctx.beginPath();
+            this.ctx.arc(exitX, exitY, 15, 0, Math.PI * 2);
+            this.ctx.fill();
+
+            if (this.enemies.length === 0) {
+                this.ctx.strokeStyle = '#00ff66';
+                this.ctx.lineWidth = 2;
+                this.ctx.stroke();
+            }
+        }
+
+        // Draw enemies
+        for (const enemy of this.enemies) {
+            enemy.draw(this.ctx, this.camera);
+        }
+
+        // Draw player
+        if (this.player) {
+            this.player.draw(this.ctx, this.camera);
+        }
+
+        // Draw particles
+        this.particles.draw(this.ctx, this.camera);
+
+        // Draw enemy count
+        if (this.enemies.length > 0) {
+            this.ctx.fillStyle = '#ff0040';
+            this.ctx.font = '14px Courier New';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText(`${this.enemies.length} enemies remaining`, CONFIG.CANVAS_WIDTH / 2, 30);
+        }
+    }
+
+    drawDungeon() {
+        if (!this.dungeon) return;
+
+        const startX = Math.max(0, Math.floor(this.camera.x / CONFIG.TILE_SIZE));
+        const startY = Math.max(0, Math.floor(this.camera.y / CONFIG.TILE_SIZE));
+        const endX = Math.min(this.dungeon.tiles[0].length,
+            Math.ceil((this.camera.x + CONFIG.CANVAS_WIDTH) / CONFIG.TILE_SIZE) + 1);
+        const endY = Math.min(this.dungeon.tiles.length,
+            Math.ceil((this.camera.y + CONFIG.CANVAS_HEIGHT) / CONFIG.TILE_SIZE) + 1);
+
+        for (let y = startY; y < endY; y++) {
+            for (let x = startX; x < endX; x++) {
+                const tile = this.dungeon.tiles[y][x];
+                const screenX = x * CONFIG.TILE_SIZE - this.camera.x;
+                const screenY = y * CONFIG.TILE_SIZE - this.camera.y;
+
+                if (tile === 1) {
+                    // Wall
+                    this.ctx.fillStyle = '#1a1a2e';
+                    this.ctx.fillRect(screenX, screenY, CONFIG.TILE_SIZE, CONFIG.TILE_SIZE);
+
+                    // Wall detail
+                    this.ctx.fillStyle = '#252540';
+                    this.ctx.fillRect(screenX + 2, screenY + 2, CONFIG.TILE_SIZE - 4, CONFIG.TILE_SIZE - 4);
+                } else {
+                    // Floor
+                    this.ctx.fillStyle = '#16161e';
+                    this.ctx.fillRect(screenX, screenY, CONFIG.TILE_SIZE, CONFIG.TILE_SIZE);
+
+                    // Floor pattern
+                    if ((x + y) % 2 === 0) {
+                        this.ctx.fillStyle = '#1a1a24';
+                        this.ctx.fillRect(screenX, screenY, CONFIG.TILE_SIZE, CONFIG.TILE_SIZE);
+                    }
+                }
+            }
+        }
+    }
+
+    drawMinimap() {
+        if (!this.dungeon) return;
+
+        const scale = 100 / Math.max(this.dungeon.tiles[0].length, this.dungeon.tiles.length);
+
+        this.minimapCtx.fillStyle = '#000';
+        this.minimapCtx.fillRect(0, 0, 100, 100);
+
+        for (let y = 0; y < this.dungeon.tiles.length; y++) {
+            for (let x = 0; x < this.dungeon.tiles[0].length; x++) {
+                if (this.dungeon.tiles[y][x] === 0) {
+                    this.minimapCtx.fillStyle = '#333';
+                    this.minimapCtx.fillRect(x * scale, y * scale, scale + 1, scale + 1);
+                }
+            }
+        }
+
+        // Exit
+        this.minimapCtx.fillStyle = '#00ff66';
+        this.minimapCtx.fillRect(
+            this.dungeon.exit.x * scale - 2,
+            this.dungeon.exit.y * scale - 2,
+            4, 4
+        );
+    }
+
+    updateMinimap() {
+        if (!this.player || !this.dungeon) return;
+
+        this.drawMinimap();
+
+        const scale = 100 / Math.max(this.dungeon.tiles[0].length, this.dungeon.tiles.length);
+
+        // Player position
+        const px = (this.player.x / CONFIG.TILE_SIZE) * scale;
+        const py = (this.player.y / CONFIG.TILE_SIZE) * scale;
+
+        this.minimapCtx.fillStyle = '#00ffaa';
+        this.minimapCtx.fillRect(px - 2, py - 2, 4, 4);
+
+        // Enemies
+        this.minimapCtx.fillStyle = '#ff0040';
+        for (const enemy of this.enemies) {
+            const ex = (enemy.x / CONFIG.TILE_SIZE) * scale;
+            const ey = (enemy.y / CONFIG.TILE_SIZE) * scale;
+            this.minimapCtx.fillRect(ex - 1, ey - 1, 2, 2);
+        }
+    }
+
+    loop() {
+        this.update();
+        this.draw();
+        this.updateMinimap();
+        requestAnimationFrame(() => this.loop());
+    }
+}
+
+// Start the game
+const game = new Game();
+    </script>
+</body>
+</html>

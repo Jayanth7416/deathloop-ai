@@ -1,0 +1,31 @@
+{
+  "name": "deathloop-ai",
+  "version": "1.0.0",
+  "description": "AI-powered roguelike that learns how you fail",
+  "main": "index.js",
+  "scripts": {
+    "start": "npx serve www",
+    "build": "mkdir -p www && cp index.html www/ && cp -r assets www/ 2>/dev/null || true",
+    "cap:init": "npx cap init 'DeathLoop AI' com.deathloopai.game --web-dir www",
+    "cap:add:android": "npx cap add android",
+    "cap:add:ios": "npx cap add ios",
+    "cap:sync": "npm run build && npx cap sync",
+    "cap:open:android": "npx cap open android",
+    "cap:open:ios": "npx cap open ios",
+    "android": "npm run cap:sync && npx cap open android",
+    "ios": "npm run cap:sync && npx cap open ios"
+  },
+  "keywords": ["game", "roguelike", "ai", "browser-game"],
+  "author": "Jayanth",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/haptics": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0"
+  }
+}
